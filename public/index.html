@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Sistema de Ordens de Serviço</title>
+    <style>
+        body { font-family: sans-serif; padding: 20px; max-width: 900px; margin: auto; }
+        .card { border: 1px solid #ccc; padding: 15px; margin-bottom: 10px; border-radius: 5px; }
+        .form-row { display: flex; gap: 10px; margin-bottom: 10px; }
+        input, select { padding: 8px; width: 100%; }
+        button { padding: 10px; cursor: pointer; background: #007bff; color: white; border: none; }
+        button.delete { background: #dc3545; margin-left: 10px; }
+        .status-aberta { color: green; }
+        .status-concluida { color: gray; text-decoration: line-through; }
+    </style>
+</head>
+<body>
+    <h1>Ordens de Serviço</h1>
+
+    <div class="card" style="background: #f8f9fa;">
+        <h3>Filtros</h3>
+        <div class="form-row">
+            <input type="text" id="buscaTitulo" placeholder="Buscar por título...">
+            <select id="filtroStatus">
+                <option value="">Todos Status</option>
+                <option value="aberta">Aberta</option>
+                <option value="em andamento">Em Andamento</option>
+                <option value="concluída">Concluída</option>
+            </select>
+            <button onclick="carregarOrdens()">Filtrar</button>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Nova Ordem</h3>
+        <input type="text" id="titulo" placeholder="Título" class="form-row">
+        <input type="text" id="descricao" placeholder="Descrição" class="form-row">
+        <div class="form-row">
+            <select id="prioridade">
+                <option value="baixa">Baixa</option>
+                <option value="média">Média</option>
+                <option value="alta">Alta</option>
+            </select>
+            <input type="text" id="setor" placeholder="Setor Solicitante">
+            <input type="number" id="valor" placeholder="Valor (R$)">
+        </div>
+        <button onclick="criarOrdem()">Salvar Ordem</button>
+    </div>
+
+    <div id="lista-ordens"></div>
+
+    <script>
+        const API = 'http://localhost:3000/api/ordens';
+
+        async function carregarOrdens() {
+            const titulo = document.getElementById('buscaTitulo').value;
+            const status = document.getElementById('filtroStatus').value;
+            
+            let url = `${API}?`;
+            if (titulo) url += `titulo=${titulo}&`;
+            if (status) url += `status=${status}`;
+
+            const res = await fetch(url);
+            const ordens = await res.json();
+            const lista = document.getElementById('lista-ordens');
+            lista.innerHTML = '';
+
+            ordens.forEach(o => {
+                const div = document.createElement('div');
+                div.className = 'card';
+                div.innerHTML = `
+                    <h3 class="status-${o.status.replace(' ', '-')}">${o.titulo} (${o.prioridade})</h3>
+                    <p><strong>Status:</strong> ${o.status} | <strong>Setor:</strong> ${o.setorSolicitante}</p>
+                    <p>${o.descricao}</p>
+                    <p><strong>Valor:</strong> R$ ${o.valorServico}</p>
+                    <button onclick="mudarStatus('${o._id}', 'concluída')">Concluir</button>
+                    <button class="delete" onclick="deletar('${o._id}')">Excluir</button>
+                `;
+                lista.appendChild(div);
+            });
+        }
+
+        async function criarOrdem() {
+            const dados = {
+                titulo: document.getElementById('titulo').value,
+                descricao: document.getElementById('descricao').value,
+                prioridade: document.getElementById('prioridade').value,
+                setorSolicitante: document.getElementById('setor').value,
+                valorServico: Number(document.getElementById('valor').value),
+                status: 'aberta'
+            };
+
+            await fetch(API, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(dados)
+            });
+            carregarOrdens();
+        }
+
+        async function mudarStatus(id, novoStatus) {
+            await fetch(`${API}/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status: novoStatus })
+            });
+            carregarOrdens();
+        }
+
+        async function deletar(id) {
+            if(confirm('Excluir esta ordem?')) {
+                await fetch(`${API}/${id}`, { method: 'DELETE' });
+                carregarOrdens();
+            }
+        }
+
+        carregarOrdens();
+    </script>
+</body>
+</html>
